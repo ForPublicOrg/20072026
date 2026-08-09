@@ -501,6 +501,14 @@ export interface Creator {
   channelUrl: string;
   subscribers: string; // display string as captured (see capturedAt) — goes stale by design
   blurb: string; // one factual line on what this channel's coverage is
+  /**
+   * Channel profile picture, captured once (see capturedAt) and committed
+   * under public/coverage/ — same committed-path rule as TimelineImage, and
+   * self-hosted rather than hotlinked from yt3.googleusercontent.com because
+   * those URLs rot when a channel changes its picture and would widen the
+   * CSP. Optional: a creator without one renders a monogram instead.
+   */
+  avatar?: string;
   videos: CreatorVideo[];
 }
 
@@ -576,6 +584,11 @@ function validateCreator(raw: unknown, index: number): Creator {
     fail(label, `field "channelUrl" ("${channelUrl}") must be an absolute youtube.com URL`);
   }
 
+  const avatar = optionalString(obj.avatar, label, "avatar");
+  if (avatar !== undefined && !avatar.startsWith("/coverage/")) {
+    fail(label, `field "avatar" must be a committed /coverage/ path (got "${avatar}")`);
+  }
+
   if (!Array.isArray(obj.videos) || obj.videos.length === 0) {
     fail(label, `field "videos" must be a non-empty array`);
   }
@@ -587,6 +600,7 @@ function validateCreator(raw: unknown, index: number): Creator {
     channelUrl,
     subscribers: requireString(obj.subscribers, label, "subscribers"),
     blurb: requireString(obj.blurb, label, "blurb"),
+    ...(avatar !== undefined ? { avatar } : {}),
     videos: (obj.videos as unknown[]).map((video, videoIndex) =>
       validateCreatorVideo(video, label, videoIndex),
     ),

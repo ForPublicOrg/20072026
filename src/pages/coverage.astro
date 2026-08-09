@@ -77,9 +77,13 @@ const capturedDisplay = new Date(`${capturedAt}T00:00:00Z`).toLocaleDateString("
       {
         railCreators.map((creator) => (
           <a href={`#${creator.id}`}>
-            <span class="cov-chip-avatar" aria-hidden="true">
-              {creator.name.trim().charAt(0).toUpperCase()}
-            </span>
+            {creator.avatar ? (
+              <img class="cov-chip-avatar" src={creator.avatar} alt="" loading="lazy" decoding="async" width="88" height="88" />
+            ) : (
+              <span class="cov-chip-avatar" aria-hidden="true">
+                {creator.name.trim().charAt(0).toUpperCase()}
+              </span>
+            )}
             {creator.name}
           </a>
         ))
@@ -254,6 +258,10 @@ const capturedDisplay = new Date(`${capturedAt}T00:00:00Z`).toLocaleDateString("
     color: var(--color-text);
     font-size: 0.65rem;
     font-weight: 700;
+  }
+
+  img.cov-chip-avatar {
+    object-fit: cover;
   }
 
   /* --- "More from the ground" (mixed rail) --- */
