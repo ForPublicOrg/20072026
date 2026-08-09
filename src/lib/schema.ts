@@ -5,6 +5,7 @@
 
 import videosData from "../data/videos.json";
 import timelineData from "../data/timeline.json";
+import creatorsData from "../data/creators.json";
 
 export type VerificationStatus =
   | "verified"
@@ -456,6 +457,185 @@ export function loadVideos(): VideoEntry[] {
 
   cachedVideos = entries;
   return entries;
+}
+
+/**
+ * Independent media / creator coverage (the /coverage page). Unlike videos.json
+ * this holds NO archived copies — every entry is a pointer to a video that
+ * lives on the creator's own YouTube channel, grouped by channel. Same
+ * validation bar as the archive itself: a malformed entry fails the build.
+ */
+export type CreatorVideoOrientation = "landscape" | "vertical";
+
+const CREATOR_VIDEO_ORIENTATIONS: readonly CreatorVideoOrientation[] = [
+  "landscape",
+  "vertical",
+];
+
+// Which i.ytimg.com thumbnail variant was confirmed to exist for the video at
+// collection time (hq720 → 1280×720; hqdefault → 480×360 fallback that exists
+// for every video; oar2 → the 405×720 portrait thumb Shorts get). Recorded in
+// data rather than probed at runtime because a static site can't fall back
+// gracefully when a variant 404s.
+export type CreatorVideoThumb = "hq720" | "hqdefault" | "oar2";
+
+const CREATOR_VIDEO_THUMBS: readonly CreatorVideoThumb[] = [
+  "hq720",
+  "hqdefault",
+  "oar2",
+];
+
+export interface CreatorVideo {
+  youtubeId: string; // 11-char YouTube video id
+  title: string; // verbatim as posted by the channel
+  publishedAt: string; // date-only ISO, as YouTube reports it
+  duration: number; // seconds
+  orientation: CreatorVideoOrientation;
+  thumb: CreatorVideoThumb;
+}
+
+export interface Creator {
+  id: string; // stable kebab-case slug, used as the section anchor
+  name: string;
+  handle: string; // YouTube handle, with the leading @
+  channelUrl: string;
+  subscribers: string; // display string as captured (see capturedAt) — goes stale by design
+  blurb: string; // one factual line on what this channel's coverage is
+  videos: CreatorVideo[];
+}
+
+export interface CreatorsFile {
+  capturedAt: string; // date the channel details (subscriber counts) were captured
+  creators: Creator[];
+}
+
+const CREATOR_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function validateCreatorVideo(raw: unknown, creatorLabel: string, index: number): CreatorVideo {
+  const label = `${creatorLabel} videos[${index}]`;
+  const obj = requireObject(raw, label, "(root)");
+
+  const youtubeId = requireString(obj.youtubeId, label, "youtubeId");
+  if (!YOUTUBE_ID_RE.test(youtubeId)) {
+    fail(label, `field "youtubeId" ("${youtubeId}") must be an 11-character YouTube id`);
+  }
+
+  const publishedAt = requireString(obj.publishedAt, label, "publishedAt");
+  if (!ISO_DATE_RE.test(publishedAt)) {
+    fail(label, `field "publishedAt" ("${publishedAt}") must be a date-only ISO string`);
+  }
+
+  const duration = requireNumber(obj.duration, label, "duration");
+  if (duration <= 0) {
+    fail(label, `field "duration" (${duration}) must be a positive number of seconds`);
+  }
+
+  const orientation = requireString(obj.orientation, label, "orientation");
+  if (!CREATOR_VIDEO_ORIENTATIONS.includes(orientation as CreatorVideoOrientation)) {
+    fail(
+      label,
+      `field "orientation" ("${orientation}") must be one of ${CREATOR_VIDEO_ORIENTATIONS.join(", ")}`,
+    );
+  }
+
+  const thumb = requireString(obj.thumb, label, "thumb");
+  if (!CREATOR_VIDEO_THUMBS.includes(thumb as CreatorVideoThumb)) {
+    fail(label, `field "thumb" ("${thumb}") must be one of ${CREATOR_VIDEO_THUMBS.join(", ")}`);
+  }
+
+  return {
+    youtubeId,
+    title: requireString(obj.title, label, "title"),
+    publishedAt,
+    duration,
+    orientation: orientation as CreatorVideoOrientation,
+    thumb: thumb as CreatorVideoThumb,
+  };
+}
+
+function validateCreator(raw: unknown, index: number): Creator {
+  const indexLabel = `creators.json[${index}]`;
+  const obj = requireObject(raw, indexLabel, "(root)");
+
+  const id = requireString(obj.id, indexLabel, "id");
+  const label = `${id} (${indexLabel})`;
+
+  if (!CREATOR_ID_RE.test(id)) {
+    fail(label, `field "id" ("${id}") must be a kebab-case slug`);
+  }
+
+  const handle = requireString(obj.handle, label, "handle");
+  if (!handle.startsWith("@")) {
+    fail(label, `field "handle" ("${handle}") must start with "@"`);
+  }
+
+  const channelUrl = requireString(obj.channelUrl, label, "channelUrl");
+  if (!/^https:\/\/(www\.)?youtube\.com\//.test(channelUrl)) {
+    fail(label, `field "channelUrl" ("${channelUrl}") must be an absolute youtube.com URL`);
+  }
+
+  if (!Array.isArray(obj.videos) || obj.videos.length === 0) {
+    fail(label, `field "videos" must be a non-empty array`);
+  }
+
+  const entry: Creator = {
+    id,
+    name: requireString(obj.name, label, "name"),
+    handle,
+    channelUrl,
+    subscribers: requireString(obj.subscribers, label, "subscribers"),
+    blurb: requireString(obj.blurb, label, "blurb"),
+    videos: (obj.videos as unknown[]).map((video, videoIndex) =>
+      validateCreatorVideo(video, label, videoIndex),
+    ),
+  };
+
+  checkNoTodoStrings(entry, label, false);
+
+  return entry;
+}
+
+let cachedCreators: CreatorsFile | null = null;
+
+export function loadCreators(): CreatorsFile {
+  if (cachedCreators) return cachedCreators;
+
+  const root = requireObject(creatorsData, "creators.json", "(root)");
+
+  const capturedAt = requireString(root.capturedAt, "creators.json", "capturedAt");
+  if (!ISO_DATE_RE.test(capturedAt)) {
+    throw new Error(
+      `Invalid entry creators.json: field "capturedAt" ("${capturedAt}") must be a date-only ISO string`,
+    );
+  }
+
+  if (!Array.isArray(root.creators)) {
+    throw new Error('Invalid entry creators.json: field "creators" must be an array');
+  }
+
+  const creators = root.creators.map((raw, index) => validateCreator(raw, index));
+
+  const seenCreatorIds = new Set<string>();
+  const seenYoutubeIds = new Set<string>();
+  for (const creator of creators) {
+    if (seenCreatorIds.has(creator.id)) {
+      throw new Error(`Invalid entry ${creator.id}: duplicate creator id in creators.json`);
+    }
+    seenCreatorIds.add(creator.id);
+    for (const video of creator.videos) {
+      if (seenYoutubeIds.has(video.youtubeId)) {
+        throw new Error(
+          `Invalid entry ${creator.id}: duplicate youtubeId "${video.youtubeId}" in creators.json`,
+        );
+      }
+      seenYoutubeIds.add(video.youtubeId);
+    }
+  }
+
+  cachedCreators = { capturedAt, creators };
+  return cachedCreators;
 }
 
 let cachedTimeline: TimelineEvent[] | null = null;

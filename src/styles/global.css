@@ -60,6 +60,42 @@ body {
   overscroll-behavior-y: contain;
 }
 
+/* Scrollbars: the stock light-grey Windows scrollbar is the one element the
+   true-black theme can't reach by default, and it reads as a bright seam down
+   the page's edge. Restyle every scrollbar (document + inner overflow areas)
+   to a slim, dark thumb on an invisible track instead of hiding them —
+   scroll affordance stays, the seam goes. Both the standard properties
+   (Firefox, and Chromium 121+, where they override the ::-webkit-* styles)
+   and the legacy ::-webkit-scrollbar pseudos (Safari, older Chromium) are
+   needed. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: #2e2e2e transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2e2e2e;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #454545;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 * {
   box-sizing: border-box;
 }

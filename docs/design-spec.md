@@ -143,9 +143,10 @@ Everything entering via the pipeline starts as `unverified`; upgrades are manual
 | `/timeline` | Chronological event list; each event links to its related videos and, when present, the `sources`/`statements`/`image` it carries (`TimelineEvent.astro`). |
 | `/about` | Mission, where the material comes from (participant footage over media-house coverage, attribution always kept), an explicit statement that nothing has been independently verified, a link to `/timeline/`, and a "Make a request" link to `/takedown/`. |
 | `/takedown` | Corrections/takedown form, posts to `/api/takedown` (`src/worker.ts`), stores rows in D1 `TAKEDOWNS`. Works with JavaScript disabled — see §9. |
+| `/coverage` | Independent-media directory: the on-ground coverage that independent channels/creators (SundaySarthak, News Pinch, KK Create, Peek TV, Brut India, …) published on their **own** YouTube channels, grouped per channel as horizontal scroll-snap rails of thumbnail cards. Data: `src/data/creators.json`, validated by `loadCreators()` (`src/lib/schema.ts`) at build. **Nothing on this page is re-hosted** — cards link straight to the original uploads (`youtube.com/watch`), thumbnails hotlink `i.ytimg.com` (allowed in the CSP `img-src` for exactly this reason), and each video's confirmed thumb variant + orientation is recorded in data because a static page can't fall back when a variant 404s. Channels with `>= 3` entries get their own rail; the rest pool into one mixed "More from the ground" rail. Desktop ‹ › rail buttons + a sticky channel-chip index with scrollspy are progressive enhancement (`src/scripts/coverage.ts`); without JS the rails are plain scrollable rows. |
 | `404` | Real 404 page (no SPA fallback). |
 
-Navigation is a persistent app shell (`src/layouts/Base.astro`), not a page-by-page header: an icon-only bottom tab bar (Home · Feed · Timeline · About) on mobile, a fixed left sidebar at `≥768px`, active tab shown by a filled vs. outline glyph plus `aria-current`. `Base.astro` props: `title`, `description`, `ogImage?`, `ogType?`, `canonical?`, `fullBleed?` (removes page padding/document scroll so a page like `/feed` owns its own snap-scrolling), `hideHeader?`, `overlayNav?`, `hideFooter?`. Astro's `<ClientRouter />` morphs between routes instead of a full reload, respecting `prefers-reduced-motion`.
+Navigation is a persistent app shell (`src/layouts/Base.astro`), not a page-by-page header: an icon-only bottom tab bar (Home · Feed · Timeline · Coverage · About) on mobile, a fixed left sidebar at `≥768px`, active tab shown by a filled vs. outline glyph plus `aria-current`. `Base.astro` props: `title`, `description`, `ogImage?`, `ogType?`, `canonical?`, `fullBleed?` (removes page padding/document scroll so a page like `/feed` owns its own snap-scrolling), `hideHeader?`, `overlayNav?`, `hideFooter?`. Astro's `<ClientRouter />` morphs between routes instead of a full reload, respecting `prefers-reduced-motion`.
 
 ## 7. Feed behavior (`/feed`)
 
@@ -240,21 +241,27 @@ blackdays/
                                /api/likes/:id, /api/likes/batch
     data/videos.json
     data/timeline.json
-    lib/schema.ts             types + loadVideos()/loadTimeline(); imported by pages at build time
+    data/creators.json        independent-media directory for /coverage — links out, nothing re-hosted
+    lib/schema.ts             types + loadVideos()/loadTimeline()/loadCreators(); imported by pages at build time
+    lib/coverage.ts           pure display helpers for /coverage (watch/thumb URLs, duration/date formatting)
     layouts/Base.astro        html shell, meta defaults, header/nav/footer
     components/
       VideoCard.astro
       TimelineEvent.astro
+      CreatorSection.astro      one /coverage channel: header + scroll-snap rail
+      CoverageVideoCard.astro   one /coverage card: yt thumbnail + duration + title, links to YouTube
       VerificationBadge.astro   on disk, unimported — see §5
     pages/
       index.astro              landing + submit-video form
       feed.astro
       timeline.astro
+      coverage.astro           independent-media directory — see §6
       about.astro
       takedown.astro
       404.astro
       video/[id].astro
     scripts/feed.ts            IntersectionObserver + scrubber + caption-expand + reshuffle (client)
+    scripts/coverage.ts        /coverage rail ‹ › controls + chip scrollspy (progressive enhancement)
   scripts/
     collect.mjs                see content-pipeline.md
     collect-batch.mjs
