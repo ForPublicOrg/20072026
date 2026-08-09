@@ -43,9 +43,13 @@ const monogram = creator.name.trim().charAt(0).toUpperCase() || "?";
     {
       showChannel && (
         <span class="cov-card-channel">
-          <span class="cov-card-channel-avatar" aria-hidden="true">
-            {monogram}
-          </span>
+          {creator.avatar ? (
+            <img class="cov-card-channel-avatar" src={creator.avatar} alt="" loading="lazy" decoding="async" width="88" height="88" />
+          ) : (
+            <span class="cov-card-channel-avatar" aria-hidden="true">
+              {monogram}
+            </span>
+          )}
           {creator.name}
         </span>
       )
@@ -165,6 +169,10 @@ const monogram = creator.name.trim().charAt(0).toUpperCase() || "?";
     color: var(--color-text);
     font-size: 0.6rem;
     font-weight: 600;
+  }
+
+  img.cov-card-channel-avatar {
+    object-fit: cover;
   }
 
   .cov-card-title {

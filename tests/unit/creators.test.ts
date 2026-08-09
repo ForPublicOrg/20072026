@@ -170,6 +170,22 @@ describe("loadCreators() validation", () => {
     expect(() => dupVideo.loadCreators()).toThrow(/duplicate youtubeId/);
   });
 
+  it("rejects an avatar outside the committed /coverage/ tree, accepts none at all", async () => {
+    const hotlinked = await loadWithFixture({
+      capturedAt: "2026-08-09",
+      creators: [
+        minimalCreator({ avatar: "https://yt3.googleusercontent.com/abc=s176" }),
+      ],
+    });
+    expect(() => hotlinked.loadCreators()).toThrow(/\/coverage\//);
+
+    const absent = await loadWithFixture({
+      capturedAt: "2026-08-09",
+      creators: [minimalCreator()],
+    });
+    expect(absent.loadCreators().creators[0].avatar).toBeUndefined();
+  });
+
   it("rejects literal TODO placeholder strings", async () => {
     const schema = await loadWithFixture({
       capturedAt: "2026-08-09",

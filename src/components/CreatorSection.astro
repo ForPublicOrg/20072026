@@ -23,7 +23,13 @@ const videos = [...creator.videos].sort((a, b) =>
 <section class="cov-section" id={creator.id} aria-labelledby={`${creator.id}-heading`}>
   <header class="cov-section-header">
     <div class="cov-avatar" aria-hidden="true">
-      <span class="cov-avatar-inner">{monogram}</span>
+      {
+        creator.avatar ? (
+          <img class="cov-avatar-inner" src={creator.avatar} alt="" loading="lazy" decoding="async" width="88" height="88" />
+        ) : (
+          <span class="cov-avatar-inner">{monogram}</span>
+        )
+      }
     </div>
     <div class="cov-creator-text">
       <h2 class="cov-creator-name" id={`${creator.id}-heading`}>{creator.name}</h2>
@@ -104,6 +110,13 @@ const videos = [...creator.videos].sort((a, b) =>
     color: var(--color-text);
     font-size: 1.05rem;
     font-weight: 700;
+  }
+
+  /* Real channel picture (committed under public/coverage/) — the 2px
+     bg-colored border stays, giving the same gap between ring and image
+     that the monogram fallback has. */
+  img.cov-avatar-inner {
+    object-fit: cover;
   }
 
   .cov-creator-text {
