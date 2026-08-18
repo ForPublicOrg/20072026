@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { MEDIA_BASE } from "../../src/config";
 
 // Picks whatever the first real archive entry is rather than hardcoding an
 // id — video ids get retired/added over time, and this test shouldn't need
@@ -23,8 +24,13 @@ test("individual video page renders with correct OG tags for link previews", asy
     new RegExp(video.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
   );
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", /.+/);
+  // A prefix-mangled URL like "https://20072026.comhttps://media..." still
+  // parses as a URL (host "20072026.comhttps", empty port), so checking it
+  // merely starts with https:// isn't enough — pin the exact origin.
   const ogImage = page.locator('meta[property="og:image"]');
-  await expect(ogImage).toHaveAttribute("content", /^https?:\/\//);
+  const ogImageContent = await ogImage.getAttribute("content");
+  expect(ogImageContent).not.toBeNull();
+  expect(new URL(ogImageContent!).origin).toBe(new URL(MEDIA_BASE).origin);
   const ogUrl = page.locator('meta[property="og:url"]');
   await expect(ogUrl).toHaveAttribute("content", new RegExp(`/video/${video.id}/?$`));
 });
